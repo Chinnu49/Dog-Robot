@@ -1,8 +1,12 @@
 #include <Servo.h>
 
-// Ultrasonic Sensor
-const int TRIG_PIN = 2;
-const int ECHO_PIN = 3;
+// Ultrasonic Sensor 1
+const int TRIG1_PIN = 2;
+const int ECHO1_PIN = 3;
+
+// Ultrasonic Sensor 2
+const int TRIG2_PIN = 12;
+const int ECHO2_PIN = 13;
 
 //--------------- Servos ---------------//
 Servo hipFL, hipFR, hipBL, hipBR;
@@ -176,6 +180,48 @@ void walkCycle()
         hipFR, kneeFR, hipFRPos, kneeFRPos, 90, KNEE_DOWN,
         hipBL, kneeBL, hipBLPos, kneeBLPos, 90, KNEE_DOWN);
 }
+void walkCycleBackward()
+{
+    // Front Left + Back Right
+    moveTwoLegs(
+        hipFL, kneeFL, hipFLPos, kneeFLPos, hipFLPos, KNEE_UP,
+        hipBR, kneeBR, hipBRPos, kneeBRPos, hipBRPos, KNEE_UP);
+
+    moveTwoLegs(
+        hipFL, kneeFL, hipFLPos, kneeFLPos, HIP_LEFT_BACK, KNEE_UP,
+        hipBR, kneeBR, hipBRPos, kneeBRPos, HIP_RIGHT_BACK, KNEE_UP);
+
+    moveTwoLegs(
+        hipFL, kneeFL, hipFLPos, kneeFLPos, HIP_LEFT_BACK, KNEE_DOWN,
+        hipBR, kneeBR, hipBRPos, kneeBRPos, HIP_RIGHT_BACK, KNEE_DOWN);
+
+    // Front Right + Back Left
+    moveTwoLegs(
+        hipFR, kneeFR, hipFRPos, kneeFRPos, hipFRPos, KNEE_UP,
+        hipBL, kneeBL, hipBLPos, kneeBLPos, hipBLPos, KNEE_UP);
+
+    moveTwoLegs(
+        hipFR, kneeFR, hipFRPos, kneeFRPos, HIP_RIGHT_BACK, KNEE_UP,
+        hipBL, kneeBL, hipBLPos, kneeBLPos, HIP_LEFT_BACK, KNEE_UP);
+
+    moveTwoLegs(
+        hipFR, kneeFR, hipFRPos, kneeFRPos, HIP_RIGHT_BACK, KNEE_DOWN,
+        hipBL, kneeBL, hipBLPos, kneeBLPos, HIP_LEFT_BACK, KNEE_DOWN);
+
+    moveTwoLegs(
+        hipFL, kneeFL, hipFLPos, kneeFLPos, 90, KNEE_DOWN,
+        hipBR, kneeBR, hipBRPos, kneeBRPos, 90, KNEE_DOWN);
+
+    moveTwoLegs(
+        hipFR, kneeFR, hipFRPos, kneeFRPos, 90, KNEE_DOWN,
+        hipBL, kneeBL, hipBLPos, kneeBLPos, 90, KNEE_DOWN);
+}
+
+void walkBackward()
+{
+    standPose();
+    walkCycleBackward();
+}
 //------------- Stand Pose -------------//
 void standPose()
 {
@@ -268,21 +314,22 @@ void walkForward()
 }
 
 
-long getDistance()
+long getDistance(int trigPin, int echoPin)
 {
-  digitalWrite(TRIG_PIN, LOW);
+  digitalWrite(trigPin, LOW);
   delayMicroseconds(2);
 
-  digitalWrite(TRIG_PIN, HIGH);
+  digitalWrite(trigPin, HIGH);
   delayMicroseconds(10);
 
-  digitalWrite(TRIG_PIN, LOW);
+  digitalWrite(trigPin, LOW);
 
-  long duration = pulseIn(ECHO_PIN, HIGH, 30000);
+  long duration = pulseIn(echoPin, HIGH, 30000);
 
-  long distance = duration * 0.034 / 2;
+  if(duration == 0)
+    return 400;
 
-  return distance;
+  return duration * 0.034 / 2;
 }
 //--------------- Setup ----------------//
 void setup()
@@ -299,8 +346,11 @@ void setup()
   kneeBL.attach(KNEE_BL_PIN);
   kneeBR.attach(KNEE_BR_PIN);
 
-  pinMode(TRIG_PIN, OUTPUT);
-  pinMode(ECHO_PIN, INPUT);
+  pinMode(TRIG1_PIN, OUTPUT);
+pinMode(ECHO1_PIN, INPUT);
+
+pinMode(TRIG2_PIN, OUTPUT);
+pinMode(ECHO2_PIN, INPUT);
 
   hipFL.write(90);
   hipFR.write(90);
@@ -319,34 +369,52 @@ void setup()
 //---------------- Loop ----------------//
 void loop()
 {
-  long distance = getDistance();
+  long distance1 = getDistance(TRIG1_PIN, ECHO1_PIN);
+  long distance2 = getDistance(TRIG2_PIN, ECHO2_PIN);
 
-  Serial.print("Distance = ");
-  Serial.print(distance);
+  Serial.print("S1: ");
+  Serial.print(distance1);
+  Serial.print(" cm   ");
+
+  Serial.print("S2: ");
+  Serial.print(distance2);
   Serial.println(" cm");
 
-  if(distance > 20)
-  {
-    Serial.println("Action : WALK FORWARD");
-
-    walkForward();
-  }
-  else if(distance >= 10 && distance <= 20)
-  {
-    Serial.println("Action : STAND");
-
-    standPose();
-
-    delay(500);
-  }
-  else 
+  // SIT
+  if(distance1 < 5 || distance2 < 5)
   {
     Serial.println("Action : SIT");
-
     sitPose();
-
-    delay(1000);
   }
 
-  delay(100);
+  // BACKWARD
+  else if(
+      distance1 >= 5 && distance1 < 15 &&
+      distance2 >= 5 && distance2 < 15)
+  {
+    Serial.println("Action : BACKWARD");
+    walkBackward();
+  }
+
+  // STAND
+  else if(
+      distance1 >= 15 && distance1 <= 30 &&
+      distance2 >= 15 && distance2 <= 30)
+  {
+    Serial.println("Action : STAND");
+    standPose();
+  }
+
+  // FORWARD
+  else if(distance1 > 30 && distance2 > 30)
+  {
+    Serial.println("Action : FORWARD");
+    walkCycle();
+  }
+
+  else
+  {
+    Serial.println("Action : STAND");
+    standPose();
+  }
 }
