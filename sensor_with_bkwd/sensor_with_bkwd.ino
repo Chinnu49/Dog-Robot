@@ -42,7 +42,7 @@ const int HIP_RIGHT_BACK    = 70;
 const int KNEE_UP   = 60;
 const int KNEE_DOWN = 90;
 
-const int STEP_DELAY  = 20;
+const int STEP_DELAY  = 15;
 
 //------------- Smooth Move ------------//
 void moveServo(Servo &servo, int &current, int target)
@@ -176,6 +176,55 @@ void walkCycle()
         hipFR, kneeFR, hipFRPos, kneeFRPos, 90, KNEE_DOWN,
         hipBL, kneeBL, hipBLPos, kneeBLPos, 90, KNEE_DOWN);
 }
+
+void walkCycleBackward()
+{
+    //===========================
+    // Phase 1
+    // Front Left + Back Right
+    //===========================
+
+    // Lift both legs
+    moveTwoLegs(
+        hipFL, kneeFL, hipFLPos, kneeFLPos, hipFLPos, KNEE_UP,
+        hipBR, kneeBR, hipBRPos, kneeBRPos, hipBRPos, KNEE_UP);
+
+    // Swing backward
+    moveTwoLegs(
+        hipFL, kneeFL, hipFLPos, kneeFLPos, HIP_LEFT_BACK, KNEE_UP,
+        hipBR, kneeBR, hipBRPos, kneeBRPos, HIP_RIGHT_BACK, KNEE_UP);
+
+    // Place on ground
+    moveTwoLegs(
+        hipFL, kneeFL, hipFLPos, kneeFLPos, HIP_LEFT_BACK, KNEE_DOWN,
+        hipBR, kneeBR, hipBRPos, kneeBRPos, HIP_RIGHT_BACK, KNEE_DOWN);
+
+    //===========================
+    // Phase 2
+    // Front Right + Back Left
+    //===========================
+
+    moveTwoLegs(
+        hipFR, kneeFR, hipFRPos, kneeFRPos, hipFRPos, KNEE_UP,
+        hipBL, kneeBL, hipBLPos, kneeBLPos, hipBLPos, KNEE_UP);
+
+    moveTwoLegs(
+        hipFR, kneeFR, hipFRPos, kneeFRPos, HIP_RIGHT_BACK, KNEE_UP,
+        hipBL, kneeBL, hipBLPos, kneeBLPos, HIP_LEFT_BACK, KNEE_UP);
+
+    moveTwoLegs(
+        hipFR, kneeFR, hipFRPos, kneeFRPos, HIP_RIGHT_BACK, KNEE_DOWN,
+        hipBL, kneeBL, hipBLPos, kneeBLPos, HIP_LEFT_BACK, KNEE_DOWN);
+
+    // Return to stand
+    moveTwoLegs(
+        hipFL, kneeFL, hipFLPos, kneeFLPos, 90, KNEE_DOWN,
+        hipBR, kneeBR, hipBRPos, kneeBRPos, 90, KNEE_DOWN);
+
+    moveTwoLegs(
+        hipFR, kneeFR, hipFRPos, kneeFRPos, 90, KNEE_DOWN,
+        hipBL, kneeBL, hipBLPos, kneeBLPos, 90, KNEE_DOWN);
+}
 //------------- Stand Pose -------------//
 void standPose()
 {
@@ -267,6 +316,17 @@ void walkForward()
     standPose();
 }
 
+void walkBackward()
+{
+    standPose();
+
+    for (int i = 0; i < 5; i++)
+    {
+        walkCycleBackward();
+    }
+
+    standPose();
+}
 
 long getDistance()
 {
@@ -331,15 +391,23 @@ void loop()
 
     walkForward();
   }
-  else if(distance >= 10 && distance <= 20)
+  else if(distance < 20 && distance > 10 )
   {
     Serial.println("Action : STAND");
 
-    standPose();
+    walkBackward();
 
     delay(500);
   }
-  else 
+  else if(distance <10 && distance >5)
+  {
+    Serial.println("Action : WALK BACKWARD");
+
+    standPose();
+
+    delay(1000);
+  }
+  else if(distance <5)
   {
     Serial.println("Action : SIT");
 
